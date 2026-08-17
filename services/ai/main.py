@@ -1,5 +1,9 @@
 from pathlib import Path
 from dotenv import load_dotenv
+from src.atlas_rag.generation.generator import generate_answer
+from src.atlas_rag.llm.model import create_chat_model
+from src.atlas_rag.retriever.retriever import create_retriever
+from src.atlas_rag.vectorstore.store import create_vector_store
 from src.atlas_rag.embeddings.model import create_embedding_model
 from src.atlas_rag.chunking.chunker import chunk_documents
 from src.atlas_rag.ingestion.loader import load_document
@@ -20,18 +24,27 @@ def main():
     pages = load_document(document_path)
     chunks = chunk_documents(documents=pages, chunk_size=1000, chunk_overlap=200)
     embedding_model = create_embedding_model()
-    vectors = embedding_model.embed_documents([chunk.page_content for chunk in chunks])
+    vector_store = create_vector_store(embedding_function=embedding_model)
+    vector_store.add_documents(chunks)
+    retriever = create_retriever(vector_store=vector_store, k=4)
+    query = input(format_heading("Ask Atlas RAG: "))
+    retrieved_documents = retriever.invoke(query)
+    chat_model = create_chat_model()
+    answer = generate_answer(
+        query=query, documents=retrieved_documents, chat_model=chat_model
+    )
 
-    print(format_heading("Ingestion"))
-    print(format_field("Total Pages", len(pages)))
+    print(format_heading("Answer"))
+    print(answer)
 
-    print(format_heading("Chunking"))
-    print(format_field("Total Chunk", len(chunks)))
-
-    print(format_heading("Embeddings"))
-    print(format_field("Total vectors", len(vectors)))
-    print(format_field("Dimensions", len(vectors[0])))
-    print(format_field("First 10 values", vectors[0][:10]))
+    print(format_heading("Sources"))
+    for document in retrieved_documents:
+        print(
+            format_field(
+                "Source",
+                f"{document.metadata['source']} (page: {document.metadata['page_number']})",
+            )
+        )
 
 
 if __name__ == "__main__":

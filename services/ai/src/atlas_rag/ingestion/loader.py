@@ -16,7 +16,7 @@ def load_document(file_path: Path) -> list[Document]:
         documents.append(
             Document(
                 page_content=text.strip(),
-                metadata={"source": file_path, "page_number": page_index + 1},
+                metadata={"source": str(file_path), "page_number": page_index + 1},
             )
         )
 
